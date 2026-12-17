@@ -98,7 +98,7 @@ s/\n//g
 h
 s/.*"recover\.session"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/o=\1/p
 g
-s/.*"parent"[[:space:]]*:[[:space:]]*\(null\|"[^"]*"\)[[:space:]]*,[[:space:]]*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/p=\2/p
+s/.*"parent"[[:space:]]*:[[:space:]]*[^,]*,[[:space:]]*"pid"[[:space:]]*:[[:space:]]*\([0-9]*\).*/p=\1/p
 g
 s/.*"foreground"[[:space:]]*:[[:space:]]*{[^}]*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/f=\1/p
 g
@@ -137,7 +137,7 @@ case "$agent:$event" in
         ?*) [ -z "$mine" ] && mine=$line ;;
       esac
     done <<EOF
-$(sed -n "/\"sessionId\":\"$session\"/{F;s/.*\"kind\":\"\([a-z]*\)\".*/k=\1/p}" "$sessions"/*.json 2>/dev/null)
+$(grep -l "\"sessionId\":\"$session\"" "$sessions"/*.json 2>/dev/null; sed -n "/\"sessionId\":\"$session\"/s/.*\"kind\":\"\([a-z]*\)\".*/k=\1/p" "$sessions"/*.json 2>/dev/null)
 EOF
     # A `claude -p` the agent ran as a tool inherits HC_TERMINAL_ID and fires SessionStart
     # too. It must not take the place of the interactive session: not when it says it isn't
@@ -145,8 +145,8 @@ EOF
     if [ -n "$kind" ] && [ "$kind" != "interactive" ]; then say "not interactive ($kind)"; exit 0; fi
     if [ -n "$old" ] && [ "$old" != "$session" ] && [ -z "$mine" ]; then
       # Exit 1: a file names the remembered session as interactive (0: none, 2: no files).
-      sed -n "/\"sessionId\":\"$old\"/{/\"kind\":\"interactive\"/q1}" "$sessions"/*.json 2>/dev/null
-      [ $? -eq 1 ] && { say "nested under live session $old"; exit 0; }
+      grep -l "\"sessionId\":\"$old\"" "$sessions"/*.json 2>/dev/null | xargs grep -l '"kind":"interactive"' 2>/dev/null | grep -q . \
+        && { say "nested under live session $old"; exit 0; }
     fi
     # The session file, for the mod to tell a running session from a lost one by reading it
     # (hc can't see a child program on Windows), in the app's own path form there: /c/x is C:/x.
